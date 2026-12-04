@@ -70,7 +70,7 @@ kernel = [
     "jupyter_client>=8.0",
 ]
 mcp = [
-    "mcp>=1.0",
+    "dd-mcp>=0.1.0",    # the MCP client shared with graflang; brings the MCP SDK
 ]
 media = [
     # image_convert/image_resize/image_info stdlib tools.

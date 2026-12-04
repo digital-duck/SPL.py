@@ -8,115 +8,83 @@ Provides two integration paths:
 Both paths register async callables into the executor's FunctionRegistry,
 so MCP tools are invoked via CALL exactly like Python tools.
 
-Requires: ``pip install mcp`` (optional dependency).
+The MCP client itself is dd-mcp (shared with graflang's ``RUN executor: mcp``);
+this module keeps SPL's interface to it. Requires: ``pip install 'spl-llm[mcp]'``
+(optional dependency).
 """
 
 from __future__ import annotations
 
-import asyncio
 from spl3.logging_config import get_logger
-import shlex
 from dataclasses import dataclass, field
 from typing import Any
 
 _log = get_logger("mcp_bridge")
 
 try:
-    from mcp import ClientSession
-    from mcp.client.stdio import stdio_client, StdioServerParameters
-    from mcp.types import TextContent
+    from dd_mcp import MCPPool, ServerConfig
     MCP_AVAILABLE = True
 except ImportError:
     MCP_AVAILABLE = False
+
+CALL_TIMEOUT = 600.0        # seconds a tool call may take (the bridge had no limit before dd-mcp)
+STARTUP_TIMEOUT = 120.0     # seconds to start a server (an `npx` server may download itself first)
 
 
 def _require_mcp() -> None:
     if not MCP_AVAILABLE:
         raise RuntimeError(
-            "MCP support requires the 'mcp' package. "
-            "Install it with: pip install 'spl-llm[mcp]' or pip install mcp"
+            "MCP support requires the 'dd-mcp' package. "
+            "Install it with: pip install 'spl-llm[mcp]' or pip install dd-mcp"
         )
 
 
 @dataclass
 class MCPServerHandle:
-    """A live connection to one MCP server subprocess."""
+    """A started MCP server: its name, command and the tools it offers."""
     name: str
     command: str
-    session: Any = None
-    _context_stack: list = field(default_factory=list)
     tool_names: list[str] = field(default_factory=list)
 
 
 class MCPServerPool:
-    """Manages MCP server subprocess lifecycles for one executor run."""
+    """Manages MCP server lifecycles for one executor run (a dd-mcp pool underneath)."""
 
     def __init__(self) -> None:
-        self._servers: dict[str, MCPServerHandle] = {}
-        self._lock = asyncio.Lock()
+        self._pool: Any = None
+        self._handles: dict[str, MCPServerHandle] = {}
 
     async def get_or_start(self, name: str, command: str) -> MCPServerHandle:
-        async with self._lock:
-            if name in self._servers:
-                return self._servers[name]
-
-            _require_mcp()
-            handle = MCPServerHandle(name=name, command=command)
-            await self._start_server(handle)
-            self._servers[name] = handle
-            return handle
-
-    async def _start_server(self, handle: MCPServerHandle) -> None:
-        parts = shlex.split(handle.command)
-        params = StdioServerParameters(command=parts[0], args=parts[1:])
-
-        cm1 = stdio_client(params)
-        read_stream, write_stream = await cm1.__aenter__()
-        handle._context_stack.append(cm1)
-
-        cm2 = ClientSession(read_stream, write_stream)
-        session = await cm2.__aenter__()
-        handle._context_stack.append(cm2)
-
-        await session.initialize()
-        handle.session = session
-
-        tools_result = await session.list_tools()
-        handle.tool_names = [t.name for t in tools_result.tools]
+        if name in self._handles:
+            return self._handles[name]
+        _require_mcp()
+        if self._pool is None:
+            self._pool = MCPPool([])
+        self._pool.add_server(ServerConfig(name=name, command=command,
+                                           timeout=CALL_TIMEOUT, startup_timeout=STARTUP_TIMEOUT))
+        tools = await self._pool.list_tools(name)
+        handle = MCPServerHandle(name=name, command=command, tool_names=[t.name for t in tools])
+        self._handles[name] = handle
         _log.info(
             "MCP server '%s' started (%d tools): %s",
-            handle.name, len(handle.tool_names), ", ".join(handle.tool_names),
+            name, len(handle.tool_names), ", ".join(handle.tool_names),
         )
+        return handle
 
     async def call_tool(self, server_name: str, tool_name: str, arguments: dict[str, Any]) -> str:
-        handle = self._servers.get(server_name)
-        if handle is None or handle.session is None:
+        if server_name not in self._handles or self._pool is None:
             raise RuntimeError(f"MCP server '{server_name}' is not connected")
-
-        result = await handle.session.call_tool(tool_name, arguments=arguments)
-
-        if result.isError:
-            texts = []
-            for block in result.content:
-                if hasattr(block, "text"):
-                    texts.append(block.text)
-            return f"error: {' '.join(texts) if texts else 'MCP tool returned an error'}"
-
-        texts = []
-        for block in result.content:
-            if hasattr(block, "text"):
-                texts.append(block.text)
-        return "\n".join(texts) if texts else ""
+        result = await self._pool.call_tool(server_name, tool_name, arguments)
+        if result.is_error:
+            return f"error: {result.text or 'MCP tool returned an error'}"
+        return result.text
 
     async def shutdown(self) -> None:
-        for handle in reversed(list(self._servers.values())):
-            for cm in reversed(handle._context_stack):
-                try:
-                    await cm.__aexit__(None, None, None)
-                except Exception as exc:
-                    _log.debug("MCP server '%s' cleanup: %s", handle.name, exc)
-            _log.debug("MCP server '%s' shut down", handle.name)
-        self._servers.clear()
+        pool, self._pool = self._pool, None
+        self._handles.clear()
+        if pool is not None:
+            await pool.aclose()
+            _log.debug("MCP servers shut down")
 
 
 def parse_mcp_config(body: str) -> dict[str, str]:

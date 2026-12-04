@@ -512,12 +512,14 @@ named, callable via `CALL`.
 **Prerequisites:**
 
 ```bash
-pip install 'spl-llm[mcp]'        # or: pip install mcp
+pip install 'spl-llm[mcp]'        # or: pip install dd-mcp
 ```
 
-The `mcp` package is an **optional dependency**.  If it is not installed, `AS MCP` and
-`IMPORT MCP` statements raise a clear error at load time; all other SPL features
-continue to work.
+The MCP client is [dd-mcp](https://github.com/digital-duck/dd-mcp), shared with graflang's
+`RUN executor: mcp`; it brings the MCP Python SDK (1.x or 2.x). It is an **optional
+dependency**.  If it is not installed, `AS MCP` and `IMPORT MCP` statements raise a clear
+error at load time; all other SPL features continue to work.  A server has 2 minutes to
+start (an `npx` server may download itself first) and a tool call 10 minutes to answer.
 
 #### Two integration hooks
 

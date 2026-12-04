@@ -164,3 +164,77 @@ class TestMCPAvailability:
     def test_require_mcp_does_not_raise(self):
         from spl3.mcp_bridge import _require_mcp
         _require_mcp()
+
+
+# ── End to end: a real MCP server over stdio (through dd-mcp) ────────────────
+
+import asyncio
+import shlex
+import sys
+from pathlib import Path
+
+DEMO_COMMAND = shlex.join([sys.executable, str(Path(__file__).parent / "mcp_demo_server.py")])
+
+
+def _run_spl(source: str):
+    from spl.analyzer import Analyzer
+    from spl.adapters.base import GenerationResult
+    from spl3.executor import SPL3Executor
+
+    class _NoLLM:
+        calls: list = []
+
+        async def generate(self, prompt, **kw):
+            self.calls.append(prompt)
+            return GenerationResult(content="stub", model="stub", latency_ms=0,
+                                    input_tokens=0, output_tokens=0, total_tokens=0)
+
+    adapter = _NoLLM()
+    program = SPL3Parser(Lexer(source).tokenize()).parse()
+    results = asyncio.run(SPL3Executor(adapter=adapter).execute_program(Analyzer().analyze(program), params={}))
+    return results[0], adapter
+
+
+class TestMCPEndToEnd:
+
+    def test_pool_lists_calls_reports_errors_and_is_reusable_after_shutdown(self):
+        from spl3.mcp_bridge import MCPServerPool, make_mcp_tool_callable
+
+        async def go():
+            pool = MCPServerPool()
+            handle = await pool.get_or_start("demo", DEMO_COMMAND)
+            assert {"add", "shout", "refuse"} <= set(handle.tool_names)
+            assert await pool.get_or_start("demo", DEMO_COMMAND) is handle
+            assert await pool.call_tool("demo", "add", {"arg0": "2", "arg1": "3"}) == "5.0"
+            refused = await pool.call_tool("demo", "refuse", {})
+            assert refused.startswith("error: ") and "refused" in refused
+            shout = make_mcp_tool_callable(pool, "demo", "shout")
+            assert await shout("quack") == "QUACK"
+            await pool.shutdown()
+            with pytest.raises(RuntimeError, match="not connected"):
+                await pool.call_tool("demo", "add", {"arg0": "1", "arg1": "1"})
+            await pool.get_or_start("demo", DEMO_COMMAND)           # usable again after shutdown
+            assert await pool.call_tool("demo", "add", {"arg0": "1", "arg1": "1"}) == "2.0"
+            await pool.shutdown()
+        asyncio.run(go())
+
+    def test_import_mcp_tools_are_called_without_the_llm(self):
+        result, adapter = _run_spl(
+            f'IMPORT MCP "demo" FROM "{DEMO_COMMAND}" ONLY add\n'
+            'WORKFLOW w\n  INPUT @a TEXT := "10"\n  INPUT @b TEXT := "32"\n  OUTPUT @r TEXT\nDO\n'
+            '  CALL add(@a, @b) INTO @r;\n  RETURN @r WITH status = "complete";\nEND;\n'
+        )
+        assert result.status == "complete" and result.output["r"] == "42.0"
+        assert adapter.calls == []
+
+    def test_create_tool_api_as_mcp(self):
+        result, adapter = _run_spl(
+            'CREATE TOOL_API loud(s TEXT) RETURNS TEXT AS MCP $$\n'
+            f'server: "{DEMO_COMMAND}"\n'
+            'tool: "shout"\n'
+            '$$;\n'
+            'WORKFLOW w\n  INPUT @s TEXT := "duck"\n  OUTPUT @r TEXT\nDO\n'
+            '  CALL loud(@s) INTO @r;\n  RETURN @r WITH status = "complete";\nEND;\n'
+        )
+        assert result.status == "complete" and result.output["r"] == "DUCK"
+        assert adapter.calls == []
