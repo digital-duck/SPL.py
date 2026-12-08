@@ -90,7 +90,7 @@ Method: read-only survey of layout, size, config, tests, docs; one full `pytest`
 | 2 | Add minimal CI (pytest on py3.11/3.12) and `ruff`. | S | Change: `add-ci` |
 | 3 | Backfill specs for the core language contracts (see Get-Started.md, "Seeding specs"). | M | Specs, no code |
 | 4 | Fix RAG store locations (both stores under `~/.spl`), repair `splc --rag`, remove the dead `SPL20` fall-through, fix `spl3.__version__`, add tests. | M | Change: `fix-rag-store-locations` (supersedes `remove-sibling-path-coupling`) |
-| 5 | Split `spl3/cli.py` into a `cli/` package by command group, behavior-preserving. | L | Change with design.md; guarded by `test_cli.py` |
+| 5 | Split `spl3/cli.py` into a `cli/` package by command group, behavior-preserving. | L | Change `split-spl3-cli` (captured). Note: `tests/test_cli.py` covers the old `spl.cli`, not `spl3.cli`; the change adds its own surface-snapshot guard first |
 | 6 | Audit `except Exception` in executor paths against the exception-channel spec. | M | Change after step 3 |
 | 7 | Add a CHANGELOG and require meaningful commit messages (OpenSpec archive gives you this for free). | S | Process |
 | 8 | Document trust model for tools, kernels, and transpiled code. | M | Spec: `execution-trust` |
