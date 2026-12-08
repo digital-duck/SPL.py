@@ -95,7 +95,7 @@ These come straight from `Findings.md` and are small enough to learn the loop on
 
 1. ~~**`fix-failing-tests`**~~ — **DONE (archived 2026-12-07).** `main` is green (996 passed, 0 failed, 11 skipped) and the `test-suite` spec exists. Triage overturned two of the original hypotheses, so expect the plan to change once you read the code. See `openspec/changes/archive/2026-12-07-fix-failing-tests/`.
 2. **`add-ci`** — pytest on push/PR, plus `ruff`. Tiny spec (`development-workflow`), mostly tasks.
-3. **`remove-sibling-path-coupling`** — drop the `SPL20`/`SPL30` path hacks and fix `spl3.__version__`. Real design decisions, so `design.md` earns its keep.
+3. **`fix-rag-store-locations`** — put both RAG stores under `~/.spl`, repair `splc --rag` (silently broken today), remove the dead `SPL20` fall-through, fix `spl3.__version__`, and add the first tests for the RAG / text-to-recipe path. Real design decisions, so `design.md` earns its keep. (Originally planned as `remove-sibling-path-coupling`; exploring it showed the real problem is the RAG stores.)
 
 Then the big one, `split-spl3-cli`, once `language-core` and `cli` specs exist to guard behavior.
 
