@@ -14,8 +14,8 @@ import spl3_rag_bridge as spl3_rag
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-SPL30_ROOT = spl3_rag.spl3_root()
-SPL_DIR    = SPL30_ROOT / "spl"
+REPO_ROOT = spl3_rag.spl3_root()
+SPL_DIR    = REPO_ROOT / "spl"
 SPLC_CLI   = SPL_DIR / "splc" / "cli.py"
 
 SUPPORTED_LANGS = {
@@ -80,7 +80,7 @@ with st.sidebar:
 
 @st.cache_data(ttl=10)
 def _find_spl_files() -> list[str]:
-    cookbook = SPL30_ROOT / "cookbook"
+    cookbook = REPO_ROOT / "cookbook"
     paths = sorted(cookbook.rglob("*.spl")) if cookbook.exists() else []
     return [str(p) for p in paths]
 
@@ -112,7 +112,7 @@ with left:
     if use_picker and spl_files:
         # Show relative paths for readability
         display_names = [
-            str(Path(p).relative_to(SPL30_ROOT)) if str(p).startswith(str(SPL30_ROOT)) else p
+            str(Path(p).relative_to(REPO_ROOT)) if str(p).startswith(str(REPO_ROOT)) else p
             for p in spl_files
         ]
         sel_idx = st.selectbox(
@@ -246,7 +246,7 @@ with left:
                 proc = subprocess.run(
                     cmd,
                     capture_output=True, text=True, timeout=300,
-                    cwd=str(SPL30_ROOT),
+                    cwd=str(REPO_ROOT),
                 )
             except subprocess.TimeoutExpired:
                 st.session_state.splc_error = "Compilation timed out (300 s)."

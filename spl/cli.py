@@ -1023,7 +1023,7 @@ def cmd_code_rag() -> None:
 def _get_code_rag_store(storage_dir: str | None = None, collection: str | None = None):
     """Return a CodeRAGStore using config defaults."""
     from spl.code_rag import CodeRAGStore
-    sd  = storage_dir or _cfg_default("code_rag.storage_dir", ".spl/code_rag")
+    sd  = storage_dir or None   # CodeRAGStore resolves via spl.config.code_store_dir
     col = collection  or _cfg_default("code_rag.collection",  CodeRAGStore.COLLECTION_NAME)
     return CodeRAGStore(storage_dir=sd, collection_name=col)
 
@@ -1461,7 +1461,7 @@ def cmd_text2spl(description: str, adapter: str | None, model: str | None,
         try:
             from spl.code_rag import CodeRAGStore
             code_rag = CodeRAGStore(
-                storage_dir=_cfg_default("code_rag.storage_dir", ".spl/code_rag"),
+                storage_dir=None,   # resolved by spl.config.code_store_dir
                 collection_name=_cfg_default("code_rag.collection", CodeRAGStore.COLLECTION_NAME),
             )
             if code_rag.count() > 0:

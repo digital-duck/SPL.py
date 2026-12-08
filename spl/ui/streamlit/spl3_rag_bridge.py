@@ -1,10 +1,10 @@
-"""Bridge to the shared SPL recipe RAG store (SPL30/spl/rag/).
+"""Bridge to the SPL recipe RAG store (~/.spl/rag/recipes).
 
-Uses dd_embed (OllamaEmbedAdapter, nomic-embed-text) + dd_vectordb (ChromaDB).
-Powers recipe retrieval for both text2spl (NL → .spl) and splc (.spl → target).
+Uses dd_embed (Ollama, nomic-embed-text) + dd_vectordb (ChromaDB).
+Powers recipe retrieval for splc (.spl -> target) few-shot context.
 
-Storage: SPL30/spl/rag/.chroma  (persistent ChromaDB)
-Index:   41+ SPL v2.0 cookbook recipes (indexed by spl/rag/index_recipes.py)
+Storage: spl.config.recipe_store_dir()  (~/.spl/rag/recipes, override $SPL_RAG_HOME)
+Index:   built by `python -m spl3.rag.index_recipes` from this repo's cookbook
 """
 
 from __future__ import annotations
@@ -13,22 +13,21 @@ import sys
 from pathlib import Path
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
-# streamlit/ → ui/ → spl/ → SPL20/ → digital-duck/ → SPL30/
-_SPL20_ROOT = Path(__file__).resolve().parents[3]
-_SPL30_ROOT = _SPL20_ROOT.parent / "SPL30"
-_SPL_DIR    = _SPL30_ROOT / "spl"
-_CHROMA_DIR = _SPL_DIR / "rag" / ".chroma"
+# streamlit/ -> ui/ -> spl/ -> repo root
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
-for _p in [str(_SPL30_ROOT), str(_SPL_DIR)]:
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+from spl.config import recipe_store_dir as _recipe_store_dir
+
+_CHROMA_DIR = _recipe_store_dir()
 
 # ── Optional import ────────────────────────────────────────────────────────────
 _AVAILABLE    = False
 _IMPORT_ERROR = ""
 
 try:
-    from rag.search import search_recipes as _search
+    from spl3.rag.search import search_recipes as _search
     _AVAILABLE = True
 except ImportError as _e:
     _IMPORT_ERROR = str(_e)
@@ -86,19 +85,16 @@ def query(description: str, top_k: int = 5) -> list[dict]:
 
 
 def seed_cookbook() -> tuple[int, str]:
-    """(Re-)index all SPL v2.0 cookbook recipes into the shared RAG store.
+    """(Re-)index this repo's cookbook recipes into the recipe RAG store.
 
-    Calls spl/rag/index_recipes.py with --reset to rebuild from scratch.
+    Runs `python -m spl3.rag.index_recipes --reset` to rebuild from scratch.
     Returns (count_indexed, message).
     """
     import subprocess
-    script = _SPL_DIR / "rag" / "index_recipes.py"
-    if not script.exists():
-        return -1, f"index_recipes.py not found at {script}"
     try:
         proc = subprocess.run(
-            ["python", str(script), "--reset"],
-            capture_output=True, text=True, timeout=300,
+            [sys.executable, "-m", "spl3.rag.index_recipes", "--reset"],
+            capture_output=True, text=True, timeout=300, cwd=str(_REPO_ROOT),
         )
         c = count()
         if proc.returncode == 0:
@@ -109,8 +105,8 @@ def seed_cookbook() -> tuple[int, str]:
 
 
 def spl3_root() -> Path:
-    """Return SPL30 root path (kept for backwards compat with callers)."""
-    return _SPL30_ROOT
+    """Return this repository's root (name kept for callers)."""
+    return _REPO_ROOT
 
 
 def chroma_dir() -> Path:

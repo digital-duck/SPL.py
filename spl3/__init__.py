@@ -1,4 +1,4 @@
-"""SPL 3.0 — Momagrid as Compute OS.
+"""SPL 3.0 — extension layer over the SPL 2.0 core (spl/).
 
 New in 3.0 over SPL 2.0:
   - WorkflowRegistry: name → WorkflowDef mapping (local + Hub-backed)
@@ -9,14 +9,13 @@ New in 3.0 over SPL 2.0:
   - Hub-to-Hub peering for WAN workflow routing
 """
 
-__version__ = "3.0.0-alpha"
+try:                                      # one source of truth: the installed spl-llm version
+    from importlib.metadata import PackageNotFoundError, version as _dist_version
+    __version__ = _dist_version("spl-llm")
+except Exception:                         # not installed (e.g. running from a bare checkout)
+    __version__ = "unknown"
 
-# ── Composite package: extend __path__ to include SPL20's spl/ ─────────────────
-# SPL30's spl/ adds v3.0 modules (registry, composer, executor, …).
-# SPL20's spl/ provides adapters, storage, lexer, ast_nodes, config, …
-# Modules present in SPL30 shadow SPL20; modules absent in SPL30 fall through
-# to SPL20 transparently — so e.g. `from spl3.adapters.echo import …` works.
-from pathlib import Path as _Path
-_spl20_spl = _Path(__file__).parent.parent.parent / "SPL20" / "spl"
-if _spl20_spl.exists():
-    __path__ = list(__path__) + [str(_spl20_spl)]
+# spl3 resolves code only from this repository's packages. (Earlier versions
+# extended __path__ into a sibling SPL20/ checkout; nothing resolved through it
+# and it could silently pick up a stale module.) Base adapter types come from
+# spl/adapters via the explicit extension in spl3/adapters/__init__.py.

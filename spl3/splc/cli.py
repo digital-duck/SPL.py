@@ -123,8 +123,7 @@ SUPPORTED_MODELS = [
     "claude-opus-4-6",
 ]
 
-SPL30_ROOT    = Path(__file__).resolve().parents[2]   # spl/splc/cli.py → SPL30/
-RAG_STORE_DIR = SPL30_ROOT / "spl" / "rag" / ".chroma"
+REPO_ROOT = Path(__file__).resolve().parents[2]   # spl3/splc/cli.py → repo root
 
 
 def _make_out_stem(alias: str, input_stem: str) -> str:
@@ -204,7 +203,7 @@ def splc():
     show_default=True,
     help=(
         "Include RAG examples from the shared SPL recipe store as few-shot context. "
-        "Requires the store to be indexed (run spl/rag/index_recipes.py first)."
+        "Requires the store to be indexed (build it with `python -m spl3.rag.index_recipes`; stored in ~/.spl/rag/recipes)."
     ),
 )
 @click.option(
@@ -656,29 +655,29 @@ def _fetch_rag_examples(spl_source: str, lang: str, *, k: int, verbose: bool, qu
         spl_source: SPL source text (used to derive query via _spl_to_query if query is None).
         query:      Override the RAG query directly (e.g. when calling from vibe with natural language).
     """
-    if not RAG_STORE_DIR.exists():
-        if verbose:
-            click.echo("  RAG store not found — skipping few-shot examples.")
-            click.echo("  Run: python spl/rag/index_recipes.py")
+    from spl.config import recipe_store_dir
+    store_dir = recipe_store_dir()
+    if not store_dir.exists():
+        click.echo(f"  WARN: recipe RAG store not found at {store_dir} — continuing without "
+                   f"few-shot examples. Build it with: python -m spl3.rag.index_recipes",
+                   err=True)
         return ""
 
-    try:
-        spl_dir = str(SPL30_ROOT / "spl")
-        if spl_dir not in sys.path:
-            sys.path.insert(0, spl_dir)
-        from rag.search import search_recipes
-    except ImportError:
-        if verbose:
-            click.echo("  WARN: spl.rag not importable — skipping RAG context.")
-        return ""
+    from spl3.rag.search import search_recipes
 
     # Use the provided query directly, or derive one from the SPL source
     query = query or _spl_to_query(spl_source)
     if verbose:
         click.echo(f"  RAG query: {query[:60]}...")
 
-    hits = search_recipes(query, k=k)
+    try:
+        hits = search_recipes(query, k=k)
+    except Exception as exc:
+        click.echo(f"  WARN: recipe RAG search failed ({exc}) — continuing without few-shot examples.", err=True)
+        return ""
     if not hits:
+        click.echo(f"  WARN: recipe RAG store at {store_dir} returned no matches (is it empty? "
+                   f"rebuild with: python -m spl3.rag.index_recipes)", err=True)
         return ""
 
     lang_label = SUPPORTED_LANGS[lang]["label"]

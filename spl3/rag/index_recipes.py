@@ -1,5 +1,5 @@
 """
-spl/rag/index_recipes.py — Populate the shared SPL recipe RAG store from SPL v2.0 cookbook.
+spl3/rag/index_recipes.py — Populate the SPL recipe RAG store from this repo's cookbook.
 
 Reads all recipes from cookbook_catalog.json, embeds each one (name + description +
 SPL source), and upserts into a persistent ChromaDB collection.
@@ -7,11 +7,13 @@ SPL source), and upserts into a persistent ChromaDB collection.
 The indexed store is shared by text2spl (NL → .spl) and splc (.spl → target)
 as a source of few-shot SPL recipe examples.
 
-Usage (from SPL30 root):
-    conda run -n spl2 python spl/rag/index_recipes.py
-    conda run -n spl2 python spl/rag/index_recipes.py --catalog /path/to/catalog.json
-    conda run -n spl2 python spl/rag/index_recipes.py --embed-model nomic-embed-text
-    conda run -n spl2 python spl/rag/index_recipes.py --reset   # drop + re-index
+The store lives at ~/.spl/rag/recipes (override: $SPL_RAG_HOME, or --store-dir).
+
+Usage (conda activate spl123 first):
+    python -m spl3.rag.index_recipes
+    python -m spl3.rag.index_recipes --catalog /path/to/catalog.json
+    python -m spl3.rag.index_recipes --embed-model nomic-embed-text
+    python -m spl3.rag.index_recipes --reset   # drop + re-index
 
 Architecture
 ------------
@@ -29,10 +31,8 @@ import click
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 
-SPL30_ROOT    = Path(__file__).resolve().parents[2]   # spl/rag/index_recipes.py → SPL30/
-SPL20_ROOT    = SPL30_ROOT.parent / "SPL20"
-DEFAULT_CATALOG = SPL20_ROOT / "cookbook" / "cookbook_catalog.json"
-CHROMA_DIR    = Path(__file__).parent / ".chroma"
+REPO_ROOT     = Path(__file__).resolve().parents[2]   # spl3/rag/index_recipes.py → repo root
+DEFAULT_CATALOG = REPO_ROOT / "cookbook" / "cookbook_catalog.json"
 COLLECTION    = "spl_recipes"
 
 
@@ -76,7 +76,10 @@ def index_recipes(
     embed_model: str,
     reset: bool,
     verbose: bool,
+    store_dir: Path | None = None,
 ) -> None:
+    from spl.config import recipe_store_dir
+    chroma_dir = recipe_store_dir(store_dir)
     # ── Load catalog ──────────────────────────────────────────────────────────
     with open(catalog_path, encoding="utf-8") as f:
         catalog = json.load(f)
@@ -84,7 +87,7 @@ def index_recipes(
     catalog_dir = catalog_path.parent
 
     print(f"Catalog: {catalog_path}  ({len(recipes)} recipes)")
-    print(f"Embed model: {embed_model}  →  ChromaDB at {CHROMA_DIR}")
+    print(f"Embed model: {embed_model}  →  ChromaDB at {chroma_dir}")
 
     # ── Init dd_embed + dd_vectordb ───────────────────────────────────────────
     import dd_embed
@@ -93,10 +96,10 @@ def index_recipes(
 
     embedder = dd_embed.get_adapter("ollama", model_name=embed_model)
 
-    CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+    chroma_dir.mkdir(parents=True, exist_ok=True)
     db = ChromaVectorDB(
         collection_name=COLLECTION,
-        persist_directory=str(CHROMA_DIR),
+        persist_directory=str(chroma_dir),
         metric="cosine",
     )
 
@@ -157,9 +160,11 @@ def index_recipes(
               type=click.Path(path_type=Path), help="Path to cookbook_catalog.json")
 @click.option("--embed-model", default="nomic-embed-text", show_default=True,
               help="Ollama embedding model")
+@click.option("--store-dir",   default=None, type=click.Path(path_type=Path),
+              help="Recipe store directory (default: $SPL_RAG_HOME/recipes, else ~/.spl/rag/recipes)")
 @click.option("--reset",       is_flag=True, help="Clear the collection before re-indexing")
 @click.option("-v", "--verbose", is_flag=True)
-def main(catalog, embed_model, reset, verbose) -> None:
+def main(catalog, embed_model, store_dir, reset, verbose) -> None:
     """Index SPL v2.0 cookbook recipes into the text2SPL RAG store."""
     if not catalog.exists():
         raise click.BadParameter(f"catalog not found: {catalog}", param_hint="--catalog")
@@ -169,6 +174,7 @@ def main(catalog, embed_model, reset, verbose) -> None:
         embed_model=embed_model,
         reset=reset,
         verbose=verbose,
+        store_dir=store_dir,
     )
 
 

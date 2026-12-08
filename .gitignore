@@ -223,3 +223,6 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# RAG stores now live under ~/.spl/rag (see spl.config.recipe_store_dir)
+spl3/rag/.chroma/

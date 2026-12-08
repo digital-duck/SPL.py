@@ -1401,8 +1401,9 @@ def cmd_code_rag():
 
 @cmd_code_rag.command("seed")
 @click.argument("cookbook_dir", default="cookbook")
-@click.option("--storage-dir", default=".spl/code_rag", show_default=True,
-              help="Directory for the RAG vector store.")
+@click.option("--storage-dir", default=None, metavar="DIR",
+              help="Directory for the RAG vector store "
+                   "(default: code_rag.storage_dir config, else $SPL_RAG_HOME/code, else ~/.spl/rag/code).")
 @click.option("--catalog", default=None,
               help="Seed from cookbook_catalog.json (curated one-liner descriptions).")
 @click.option("--from-specs", is_flag=True, default=False,
@@ -1443,12 +1444,13 @@ def code_rag_seed(cookbook_dir, storage_dir, catalog, from_specs, all_active):
         count = store.seed_from_dir(cookbook_dir)
         click.echo(f"Seeded {count} workflow(s) from directory {cookbook_dir}")
 
-    click.echo(f"Total indexed: {store.count()}")
+    click.echo(f"Total indexed: {store.count()}  (store: {store.storage_dir})")
 
 
 @cmd_code_rag.command("query")
 @click.argument("query_text")
-@click.option("--storage-dir", default=".spl/code_rag", show_default=True)
+@click.option("--storage-dir", default=None, metavar="DIR",
+              help="Code-RAG store directory (default: ~/.spl/rag/code; see seed --help).")
 @click.option("--top-k", default=3, show_default=True)
 def code_rag_query(query_text, storage_dir, top_k):
     """Query the Code-RAG index and print matching SPL examples."""
@@ -1564,18 +1566,49 @@ def code_rag_describe_all(cookbook_dir, adapter, model, spec_dir, catalog, skip_
 
 
 @cmd_code_rag.command("stats")
-@click.option("--storage-dir", default=".spl/code_rag", show_default=True)
+@click.option("--storage-dir", default=None, metavar="DIR",
+              help="Code-RAG store directory (default: ~/.spl/rag/code; see seed --help).")
 def code_rag_stats(storage_dir):
     """Show Code-RAG index statistics."""
     from spl3.code_rag import CodeRAGStore
     store = CodeRAGStore(storage_dir=storage_dir)
-    click.echo(f"Code-RAG store: {storage_dir}")
+    click.echo(f"Code-RAG store: {store.storage_dir}")
     click.echo(f"  Indexed pairs: {store.count()}")
 
 
 # ------------------------------------------------------------------ #
 # spl3 text2spl                                                       #
 # ------------------------------------------------------------------ #
+
+def _open_code_rag(use_code_rag):
+    """Open the Code-RAG store for text2spl, or None.
+
+    Never fails the command: a missing/empty/unavailable store is reported on
+    stderr (with the path and the seed command) and text2spl falls back to its
+    static examples.
+    """
+    if use_code_rag is None:
+        try:
+            from spl.config import load_config
+            use_code_rag = bool(load_config().get("code_rag.enabled", True))
+        except Exception:
+            use_code_rag = True
+    if not use_code_rag:
+        return None
+    try:
+        from spl3.code_rag import CodeRAGStore
+        store = CodeRAGStore()
+    except Exception as exc:
+        click.echo(f"Code-RAG unavailable ({exc}); using static examples.", err=True)
+        return None
+    if store.count() == 0:
+        click.echo(f"Code-RAG: store at {store.storage_dir} is empty; using static examples. "
+                   f"Seed it with: spl3 code-rag seed cookbook --catalog cookbook/cookbook_catalog.json",
+                   err=True)
+        return None
+    click.echo(f"Code-RAG: {store.count()} examples indexed ({store.storage_dir})", err=True)
+    return store
+
 
 @main.command("text2spl", short_help="Compile workflow description in natural language into SPL code.")
 @click.argument("description", required=False, default=None)
@@ -1592,7 +1625,11 @@ def code_rag_stats(storage_dir):
               help="Write generated SPL to FILE.")
 @click.option("--prompt", "prompt_debug", is_flag=True, default=False,
               help="Display the LLM prompt and exit.")
-def cmd_text2spl(description, description_opt, adapter, model, mode, validate, output, prompt_debug):
+@click.option("--code-rag/--no-code-rag", "use_code_rag", default=None,
+              help="Retrieve similar (description, SPL) pairs from the Code-RAG store as "
+                   "few-shot examples (default: code_rag.enabled in config).")
+def cmd_text2spl(description, description_opt, adapter, model, mode, validate, output, prompt_debug,
+                 use_code_rag):
     """Compile natural language DESCRIPTION into SPL 3.0 code.
 
     DESCRIPTION may be:
@@ -1648,7 +1685,8 @@ def cmd_text2spl(description, description_opt, adapter, model, mode, validate, o
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
 
-    compiler = Text2SPL(adapter=llm)
+    code_rag = _open_code_rag(use_code_rag)
+    compiler = Text2SPL(adapter=llm, code_rag=code_rag)
 
     if prompt_debug:
         system, user = compiler.build_prompt(raw, mode=mode)

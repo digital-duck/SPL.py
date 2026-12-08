@@ -300,7 +300,7 @@ def export_knowledge() -> str:
     header = (
         f"# text2SPL Knowledge Base Export\n"
         f"# Generated: {datetime.now().isoformat(timespec='seconds')}\n"
-        f"# Format: https://github.com/digital-duck/SPL20\n\n"
+        f"# Format: https://github.com/digital-duck/SPL.py\n\n"
     )
     return header + yaml.dump(
         {"scripts": records},

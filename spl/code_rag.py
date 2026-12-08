@@ -50,9 +50,12 @@ class CodeRAGStore:
 
     def __init__(
         self,
-        storage_dir: str = ".spl/code_rag",
+        storage_dir: str | None = None,
         collection_name: str = COLLECTION_NAME,
     ) -> None:
+        from spl.config import code_store_dir
+        storage_dir = str(code_store_dir(storage_dir))
+        self.storage_dir = storage_dir
         from dd_vectordb.adapters.chroma_db import ChromaVectorDB
         from dd_embed import get_adapter
 

@@ -13,8 +13,8 @@ import spl3_rag_bridge as spl3_rag
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
-SPL30_ROOT  = spl3_rag.spl3_root()
-COOKBOOK    = SPL30_ROOT / "cookbook"
+REPO_ROOT  = spl3_rag.spl3_root()
+COOKBOOK    = REPO_ROOT / "cookbook"
 
 CODE_EXTS   = {".go", ".py", ".swift", ".js", ".ts", ".mod"}
 LANG_MODES  = {".go": "go", ".py": "python", ".swift": "swift",

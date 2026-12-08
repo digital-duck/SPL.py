@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 # ── Repo root — four levels up from this file ─────────────────────────────────
-# streamlit/ → ui/ → spl/ → SPL20/
+# streamlit/ → ui/ → spl/ → repo root
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
 if str(_REPO_ROOT) not in sys.path:
@@ -41,14 +41,10 @@ except ImportError as _e:
 def _storage_dir() -> str:
     """Absolute path to the Code-RAG ChromaDB directory."""
     try:
-        from spl.config import load_config
-        cfg = load_config()
-        # dd_config uses dot-path access
-        sd = cfg.get("code_rag.storage_dir") or _DEFAULT_STORAGE_REL
+        from spl.config import code_store_dir
+        return str(code_store_dir())
     except Exception:
-        sd = _DEFAULT_STORAGE_REL
-    p = Path(sd)
-    return str(p if p.is_absolute() else _REPO_ROOT / p)
+        return str(Path.home() / ".spl" / "rag" / "code")
 
 
 def _collection() -> str:

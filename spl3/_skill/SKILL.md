@@ -29,7 +29,7 @@ Access the full SPL 3.0 CLI from inside Claude Code.
     /spl3 register <file.spl>                        # register workflows into Hub
     /spl3 peers list                                 # list peer Hubs
     /spl3 peers add <url>                            # add a peer Hub
-    /spl3 code-rag seed <path>                       # seed Code-RAG index
+    /spl3 code-rag seed <path>                       # seed Code-RAG index (~/.spl/rag/code)
     /spl3 code-rag query "<question>"                # query Code-RAG index
     /spl3 show                                       # list adapters and models
     /spl3 configure set <key> <value>                # persist a config value

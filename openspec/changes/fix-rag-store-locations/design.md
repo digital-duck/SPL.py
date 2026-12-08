@@ -18,6 +18,8 @@ Findings (verified by reading code, 2026-12-07; not yet run end to end):
 - **Recipe store leaves git.** `git rm --cached` the tracked `.chroma` files and ignore them; the indexer rebuilds it. Rationale: a committed binary index goes stale as recipes change, and it was never in package data, so installed users never had it anyway. Trade-off: first use needs one indexing step; the missing-store warning names the command.
 - **No migration of old stores.** Re-index / re-seed once. Rationale: the old recipe index is stale, and the Code-RAG store does not exist on the author's machine; avoids migration code.
 - **Config default for `code_rag.storage_dir`** changes from `.spl/code_rag` to `~/.spl/rag/code` (expanded). The `spl3 code-rag --storage-dir` default becomes the resolver's value rather than a literal relative path. Users with an explicit config value keep it.
+- **Config precedence detail:** `code_rag.storage_dir` in `DEFAULTS` becomes empty (unset). A stored value equal to the old default `.spl/code_rag` is treated as unset (older `save_config` calls persisted it); any other value is honored with `~` expanded. The author's config already has `~/.spl/code_rag`, which `CodeRAGStore` previously would have created as a literal `./~` directory because it never expanded `~`.
+- **`spl3 text2spl` never used Code-RAG** (found in apply): it constructs `Text2SPL(adapter=llm)` with no store; only the legacy `spl text2spl` wires it. Wire it the same way, gated by config and a flag.
 - **Fix `splc` import, do not path-hack.** Import `spl3.rag.search` directly and drop the `sys.path.insert`. Pass the store dir through the resolver rather than a module-level constant.
 - **Loud degradation.** Missing or empty store: print a one-line warning with the path and the build command (`python -m spl3.rag.index_recipes` for recipes, `spl3 code-rag seed` for Code-RAG), then continue without retrieval. Do not make it an error: `--rag` is default-on and must not break users who never indexed.
 - **Indexer catalog default** is `<repo>/cookbook/cookbook_catalog.json`; add `--catalog` if not already present.
@@ -34,6 +36,7 @@ Findings (verified by reading code, 2026-12-07; not yet run end to end):
 
 ## Open Questions
 
-- Which embedder do `search.py` and `index_recipes.py` use, and can it run offline in tests? (Check `dd-embed` first; decides the fixture approach.)
+- ~~Which embedder?~~ Answered in apply (task 1.1): the recipe store uses Ollama `nomic-embed-text` (`dd_embed.get_adapter("ollama", ...)` in `search.py` and `index_recipes.py`); Code-RAG uses `sentence_transformers` `all-MiniLM-L6-v2` (`_EMBED_PROVIDER`/`_EMBED_MODEL` in `code_rag.py`). Both need a model that is not guaranteed offline, so tests monkeypatch `dd_embed.get_adapter` with a deterministic fake. Both models are available on the author's machine for the manual run (task 6.2).
+- Reproduced (task 1.2): `splc._fetch_rag_examples(..., verbose=True)` reports `RAG store not found` at `<repo>/spl/rag/.chroma` and returns `""`; with `verbose=False` it prints nothing.
 - Should the Streamlit pages keep their own `SPL30_ROOT` notion at all, or take this repo's root? Assumed the latter.
 - Should the indexer become a first-class command (`spl3 rag index`) instead of `python -m spl3.rag.index_recipes`? Assumed no for this change.

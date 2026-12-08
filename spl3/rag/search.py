@@ -1,5 +1,5 @@
 """
-spl/rag/search.py — Retrieval interface for the text2SPL code-RAG store.
+spl3/rag/search.py — Retrieval interface for the SPL recipe RAG store (~/.spl/rag/recipes).
 
 This is what the text2SPL generator calls to find the closest few-shot template
 for a user's intent before generating a new .spl script.
@@ -13,8 +13,8 @@ Usage (programmatic):
         print(h["spl_source"])   # inject as few-shot context
 
 Usage (CLI — smoke test):
-    conda run -n spl2 python spl/rag/search.py "plan and execute agent"
-    conda run -n spl2 python spl/rag/search.py "RAG over documents" --k 5
+    python -m spl3.rag.search "plan and execute agent"
+    python -m spl3.rag.search "RAG over documents" --k 5
 """
 
 from __future__ import annotations
@@ -26,7 +26,6 @@ from typing import Any
 
 import click
 
-CHROMA_DIR = Path(__file__).parent / ".chroma"
 COLLECTION = "spl_recipes"
 
 
@@ -53,6 +52,7 @@ def search_recipes(
     k: int = 5,
     embed_model: str = "nomic-embed-text",
     category: str | None = None,
+    store_dir: Path | None = None,
 ) -> list[RecipeHit]:
     """Retrieve the top-k most relevant SPL recipes for the given intent query.
 
@@ -61,6 +61,7 @@ def search_recipes(
     query :       Natural-language description of the desired workflow.
     k :           Number of results to return.
     embed_model : Ollama embedding model (must match the one used at index time).
+    store_dir :   Override the recipe store directory (default: ~/.spl/rag/recipes).
     category :    Optional filter — one of: basics | agentic | reasoning |
                   safety | retrieval | multi-agent | application | benchmarking
 
@@ -68,10 +69,12 @@ def search_recipes(
     -------
     List of RecipeHit ordered by descending cosine similarity.
     """
-    if not CHROMA_DIR.exists():
+    from spl.config import recipe_store_dir
+    chroma_dir = recipe_store_dir(store_dir)
+    if not chroma_dir.exists():
         raise RuntimeError(
-            f"RAG store not found at {CHROMA_DIR}. "
-            "Run `python spl/rag/index_recipes.py` first."
+            f"RAG store not found at {chroma_dir}. "
+            "Run `python -m spl3.rag.index_recipes` first."
         )
 
     import dd_embed
@@ -86,7 +89,7 @@ def search_recipes(
 
     db = ChromaVectorDB(
         collection_name=COLLECTION,
-        persist_directory=str(CHROMA_DIR),
+        persist_directory=str(chroma_dir),
         metric="cosine",
     )
 

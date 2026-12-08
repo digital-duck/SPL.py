@@ -5,6 +5,7 @@ Configuration lives at ~/.spl/config.yaml with smart defaults.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from dd_config import Config
@@ -44,7 +45,7 @@ DEFAULTS: dict = {
     # auto_capture: automatically add every validated compile result to the DB.
     "code_rag": {
         "enabled":      True,
-        "storage_dir":  ".spl/code_rag",
+        "storage_dir":  "",      # empty = default under ~/.spl/rag/code (see code_store_dir)
         "collection":   "spl_code_rag",
         "top_k":        4,
         "auto_capture": True,
@@ -122,3 +123,42 @@ def ensure_defaults() -> Config:
     if not CONFIG_PATH.exists():
         save_config(cfg)
     return cfg
+
+
+# ── RAG store locations ──────────────────────────────────────────────────────
+# One resolver for both stores so no caller computes its own path.
+#   recipe store : few-shot recipes for `splc --rag`   (spl3.rag)
+#   code store   : (description, SPL) pairs for text2spl (CodeRAGStore)
+RAG_HOME_ENV = "SPL_RAG_HOME"
+_LEGACY_CODE_RAG_DIR = ".spl/code_rag"   # old cwd-relative default, may be persisted in configs
+
+
+def rag_home() -> Path:
+    """Base directory of the RAG stores: $SPL_RAG_HOME, else ~/.spl/rag."""
+    env = os.environ.get(RAG_HOME_ENV)
+    return Path(env).expanduser() if env else SPL_HOME / "rag"
+
+
+def recipe_store_dir(override: str | os.PathLike | None = None) -> Path:
+    """Recipe store location. Precedence: override, $SPL_RAG_HOME, ~/.spl/rag/recipes."""
+    if override:
+        return Path(override).expanduser()
+    return rag_home() / "recipes"
+
+
+def code_store_dir(override: str | os.PathLike | None = None) -> Path:
+    """Code-RAG store location.
+
+    Precedence: override (CLI option), config ``code_rag.storage_dir``,
+    $SPL_RAG_HOME, ~/.spl/rag/code. A config value equal to the old
+    cwd-relative default is treated as unset.
+    """
+    if override:
+        return Path(override).expanduser()
+    try:
+        val = load_config().get("code_rag.storage_dir")
+    except Exception:
+        val = None
+    if val and str(val) != _LEGACY_CODE_RAG_DIR:
+        return Path(str(val)).expanduser()
+    return rag_home() / "code"

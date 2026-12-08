@@ -1805,12 +1805,30 @@ spl3 vibe --spec S1-agent-spec.md --adapter claude_cli --prompt
 
 ## 17. spl3 code-rag
 
-Manages the Code-RAG vector store that powers `text2spl` and `vibe` few-shot retrieval.
+Manages the Code-RAG vector store that powers `text2spl` few-shot retrieval.
 
 ```bash
-spl3 code-rag seed [cookbook/] [--from-specs]
+spl3 code-rag seed [cookbook/] [--catalog cookbook/cookbook_catalog.json] [--from-specs] [--storage-dir DIR]
 spl3 code-rag stats
+spl3 code-rag query "<description>"
 ```
+
+### Where the RAG stores live
+
+Both RAG stores are under `~/.spl/rag/` regardless of the current directory:
+
+| Store | Default location | Built by | Used by |
+|---|---|---|---|
+| Recipe store | `~/.spl/rag/recipes` | `python -m spl3.rag.index_recipes` (indexes this repo's `cookbook/cookbook_catalog.json`; needs the Ollama `nomic-embed-text` model) | `splc --rag` |
+| Code-RAG store | `~/.spl/rag/code` | `spl3 code-rag seed` (uses the `all-MiniLM-L6-v2` sentence-transformers model) | `spl3 text2spl` |
+
+Override the base with `SPL_RAG_HOME`, the Code-RAG store with `code_rag.storage_dir` in
+`~/.spl/config.yaml` or `--storage-dir`. If a store is missing or empty, the command says
+so (with the path and the build command) and continues without retrieval: `splc` without
+few-shot recipes, `text2spl` with its built-in examples. `spl3 text2spl` uses the Code-RAG
+store when `code_rag.enabled` is true (the default); pass `--no-code-rag` to skip it.
+Stores from earlier versions (`spl3/rag/.chroma`, `./.spl/code_rag`) are not migrated;
+re-run the commands above once.
 
 ---
 
@@ -2453,7 +2471,7 @@ spl3 workflow status --workflow-id ID [--backend sqlite|postgres|dbos]
 spl3 workflow send-event --workflow-id ID --key KEY --value VALUE [--backend ...]
 spl3 workflow resume <file.spl> --workflow-id ID [--adapter] [--model] [--backend ...]
 spl3 describe <file.spl | folder/> [--adapter] [--model] [--prompt]
-spl3 text2spl "<description>" [--adapter] [--mode auto|prompt|workflow] [--prompt]
+spl3 text2spl "<description>" [--adapter] [--mode auto|prompt|workflow] [--prompt] [--code-rag/--no-code-rag]
 spl3 text2mmd "<description>|<file.md>" [--adapter] [--style flowchart|graph|sequence] [--prompt]
               # file input: extracts ## Summary / ### 1. Purpose sections, or LLM-summarizes
 spl3 img2mmd <image_path> [--adapter] [--model] [-o FILE] [--out-dir DIR]

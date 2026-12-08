@@ -152,8 +152,8 @@ class LiquidAdapter(MultiModalAdapter):
             headers = {
                 "Content-Type":  "application/json",
                 "Authorization": f"Bearer {self._api_key}",
-                "HTTP-Referer":  "https://github.com/digital-duck/SPL30",
-                "X-Title":       "SPL30 splc compiler",
+                "HTTP-Referer":  "https://github.com/digital-duck/SPL.py",
+                "X-Title":       "SPL splc compiler",
             }
 
         start = self._measure_time()
@@ -294,8 +294,8 @@ class LiquidAdapter(MultiModalAdapter):
             headers = {
                 "Content-Type":  "application/json",
                 "Authorization": f"Bearer {self._api_key}",
-                "HTTP-Referer":  "https://github.com/digital-duck/SPL30",
-                "X-Title":       "SPL30 splc compiler",
+                "HTTP-Referer":  "https://github.com/digital-duck/SPL.py",
+                "X-Title":       "SPL splc compiler",
             }
 
         start = self._measure_time()

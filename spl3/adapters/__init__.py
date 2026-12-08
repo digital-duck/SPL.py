@@ -1,8 +1,8 @@
-"""SPL adapters — SPL30 extends the spl.adapters registry.
+"""SPL adapters — spl3 extends the spl.adapters registry.
 
 All providers come from dd-llm, wrapped by MultiModalDDLLMBridge so that
 generate_multimodal() works.  ``echo`` is SPL's in-process test double.
-SPL30 adds:
+spl3 adds:
   - liquid  — Liquid AI LFM models (Ollama local or OpenRouter cloud)
   - snap    — placeholder (Ubuntu 26.04)
 """
@@ -17,14 +17,10 @@ from pathlib import Path as _Path
 # ── Extend __path__ to include spl/adapters/ ─────────────────────────────────
 # In dev layout: spl3/adapters/ and spl/adapters/ are siblings inside SPL/
 # In installed layout: both land in site-packages/ as spl3/ and spl/ siblings
-# Try installed-package path first (3 levels up), then legacy monorepo path.
+# spl3.adapters.base / spl3.adapters.echo resolve to this repository's spl/adapters.
 _spl_adapters = _Path(__file__).parent.parent.parent / "spl" / "adapters"
 if _spl_adapters.exists():
     __path__ = list(__path__) + [str(_spl_adapters)]
-else:
-    _spl20_adapters = _Path(__file__).parent.parent.parent.parent / "SPL20" / "spl" / "adapters"
-    if _spl20_adapters.exists():
-        __path__ = list(__path__) + [str(_spl20_adapters)]
 
 # ── Re-export base types ───────────────────────────────────────────────────────
 # spl.adapters.base is always available — spl/ is co-installed with spl3/
@@ -51,7 +47,7 @@ _DD_LLM_PROVIDERS: dict[str, str] = {
 }
 
 
-# ── Public registry API (mirrors SPL20) ───────────────────────────────────────
+# ── Public registry API (mirrors spl.adapters) ───────────────────────────────────────
 
 def register_adapter(name: str, adapter_cls) -> None:
     """Register an LLM adapter by name (class or factory callable)."""
@@ -129,7 +125,7 @@ def list_adapters() -> list[str]:
 
 def _bootstrap() -> None:
     # 1. echo (in-process test double) + every dd-llm provider.
-    #    Use SPL30's MultiModalDDLLMBridge so generate_multimodal() works.
+    #    Use the MultiModalDDLLMBridge so generate_multimodal() works.
     from spl.adapters.echo import EchoAdapter
     from spl3.adapters.dd_llm_bridge import MultiModalDDLLMBridge
 
@@ -138,7 +134,7 @@ def _bootstrap() -> None:
         register_adapter(_spl_name, lambda p=_dd_name, **kw: MultiModalDDLLMBridge(p, **kw))
     _log.debug("dd-llm multimodal bridge registered: %s", ", ".join(_DD_LLM_PROVIDERS))
 
-    # 2. SPL30 new adapters
+    # 2. spl3 adapters
     for _name, _mod, _cls in [
         ("liquid", "spl3.adapters.liquid", "LiquidAdapter"),
         ("snap",   "spl3.adapters.snap",   "SnapAdapter"),    # placeholder — Ubuntu 26.04
@@ -146,7 +142,7 @@ def _bootstrap() -> None:
         try:
             register_adapter(_name, getattr(_importlib.import_module(_mod), _cls))
         except (ImportError, AttributeError):
-            _log.debug("SPL30 adapter '%s' not available", _name)
+            _log.debug("spl3 adapter '%s' not available", _name)
 
 
 _bootstrap()
