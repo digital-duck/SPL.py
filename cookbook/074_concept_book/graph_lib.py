@@ -546,48 +546,74 @@ def verify_sho_solution(solution: str = "A*cos(w*t) + B*sin(w*t)",
 # claimed brick multiset must agree with what the graph derives.
 # ---------------------------------------------------------------------------
 
+def instance_bricks(domain_data: dict[str, Any]) -> dict[str, str]:
+    """Map each *instance brick* to the primitive it instantiates.
+
+    Some domains declare a few abstract primitives (english_morphology: stem /
+    prefix / suffix) and model the actual bricks as tier-1 concepts that are
+    each an instance of exactly one primitive (``spect`` is composed_of and
+    pieces ``[stem]``). A concept is an instance brick when it is composed of a
+    single declared primitive and its ``pieces`` are exactly that primitive
+    once. Multiset concepts such as 林 (pieces ``[木, 木]``) do not qualify, so
+    primitive-only domains (chinese_characters, ...) have none.
+    """
+    prims = set(both_radical_primitives(domain_data))
+    out: dict[str, str] = {}
+    for name, attrs in domain_data.get("concepts", {}).items():
+        comp = attrs.get("composed_of", [])
+        if len(comp) == 1 and comp[0] in prims and attrs.get("pieces") == comp:
+            out[name] = comp[0]
+    return out
+
+
 def verify_character_lego(character: str, domain_data: dict[str, Any]) -> str:
     """Structural LEGO check for one node of a decomposition domain.
 
-    Verifies the worked example of every character concept node in
-    `chinese_characters_graph.yaml` (their ``lab`` attribute names this
-    function). Three checks, all against the built graph:
+    Verifies the worked example of every concept node whose ``lab`` attribute
+    names this function (chinese_characters, english_morphology, ...). Three
+    checks, all against the built graph:
 
     1. every ``composed_of`` entry is a node in the graph,
-    2. every claimed ``pieces`` brick is a declared primitive,
-    3. set(``pieces``) equals the node's primitive ancestor set — the claimed
-       bricks are exactly the bricks the graph derives.
+    2. every claimed ``pieces`` brick is a declared brick: a primitive, or an
+       *instance brick* (see `instance_bricks`),
+    3. set(``pieces``) equals the bricks the graph derives for the node: its
+       instance-brick ancestors plus the primitive ancestors they do not
+       already cover. In primitive-only domains this is just the primitive
+       ancestor set.
 
     ``pieces`` is a *multiset* (林 = two 木) while graph edges cannot repeat,
     so multiplicity lives only in ``pieces``; the graph cross-check is on the
     underlying set. Principle nodes (形声 et al.) carry no ``pieces`` — for
     them the check degrades to per-node reducibility: every in-degree-0
-    ancestor must be a declared primitive. Primitives pass trivially: a brick
-    is its own decomposition.
+    ancestor must be a declared primitive. Primitives and instance bricks pass
+    trivially: a brick is its own decomposition.
     """
     graph = build(domain_data)
     if character not in graph:
         return f"fail: {character!r} is not a node in the {domain_data.get('domain')} graph"
     node = graph.nodes[character]
-    bricks = set(both_radical_primitives(domain_data))
+    inst = instance_bricks(domain_data)
+    primitives = set(both_radical_primitives(domain_data))
+    bricks = primitives | set(inst)
 
-    if node.get("kind") == "primitive":
+    if node.get("kind") == "primitive" or character in inst:
         return "pass (structural)"
 
     missing = [p for p in node.get("composed_of", []) if p not in graph]
     if missing:
         return f"fail: composed_of references unknown node(s) {missing}"
 
-    derived = {a for a in nx.ancestors(graph, character)
-               if graph.nodes[a].get("kind") == "primitive"}
+    ancestors = nx.ancestors(graph, character)
+    derived_inst = {a for a in ancestors if a in inst}
+    derived = derived_inst | ({a for a in ancestors if a in primitives}
+                              - {inst[b] for b in derived_inst})
 
     pieces = node.get("pieces")
     if pieces is None:
-        leaves = {a for a in nx.ancestors(graph, character)
-                  if graph.in_degree(a) == 0}
-        if leaves.issubset(bricks):
+        leaves = {a for a in ancestors if graph.in_degree(a) == 0}
+        if leaves.issubset(primitives):
             return "pass (structural)"
-        return f"fail: {character} has non-primitive leaf ancestor(s) {sorted(leaves - bricks)}"
+        return f"fail: {character} has non-primitive leaf ancestor(s) {sorted(leaves - primitives)}"
 
     undeclared = [p for p in pieces if p not in bricks]
     if undeclared:

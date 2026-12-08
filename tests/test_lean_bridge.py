@@ -282,6 +282,16 @@ class TestMathlibConstructor:
     def test_mathlib_available_false_for_empty_dir(self, tmp_path):
         assert mathlib_available(tmp_path) is False
 
+    def test_mathlib_available_requires_enabled_lakefile(self, tmp_path):
+        # package pulled but the lakefile's mathlib require still commented out
+        # (import Mathlib would fail inside the repl) -> not available
+        (tmp_path / ".lake" / "packages" / "mathlib").mkdir(parents=True)
+        lakefile = tmp_path / "lakefile.toml"
+        lakefile.write_text('# [[require]]\n# name = "mathlib"\n')
+        assert mathlib_available(tmp_path) is False
+        lakefile.write_text('[[require]]\nname = "mathlib"\n')
+        assert mathlib_available(tmp_path) is True
+
 
 @needs_mathlib
 class TestMathlibTier:

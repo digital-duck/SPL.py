@@ -370,10 +370,11 @@ class TestAnswerOnDemandNotebook:
         assert "gap" in src
         assert "learning_path" in src
 
-    def test_solve_concept_list_cell(self):
-        solve_cells = _find_cells(self.nb, "solve")
-        srcs = [_cell_src(c) for c in solve_cells]
-        assert any("concept_names" in s and "concept_list" in s for s in srcs)
+    def test_concept_list_call_cell(self):
+        # SOLVE became CALL (see the recipe header)
+        call_cells = _find_cells(self.nb, "call")
+        srcs = [_cell_src(c) for c in call_cells]
+        assert any("concept_names_list" in s and "concept_list" in s for s in srcs)
 
     def test_generate_resolve_target_cell(self):
         gen_cells = _find_cells(self.nb, "generate")
@@ -385,10 +386,10 @@ class TestAnswerOnDemandNotebook:
         srcs = [_cell_src(c) for c in assert_cells]
         assert any("in_graph" in s for s in srcs)
 
-    def test_solve_learning_path_cell(self):
-        solve_cells = _find_cells(self.nb, "solve")
-        srcs = [_cell_src(c) for c in solve_cells]
-        assert any("learning_path" in s and "order" in s for s in srcs)
+    def test_learning_path_call_cell(self):
+        call_cells = _find_cells(self.nb, "call")
+        srcs = [_cell_src(c) for c in call_cells]
+        assert any("setup_answer_path" in s and "order_len" in s for s in srcs)
 
     def test_has_while_cell(self):
         while_cells = _find_cells(self.nb, "while")

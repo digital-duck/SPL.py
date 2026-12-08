@@ -10,6 +10,7 @@ from spl.parser import Parser
 from spl.analyzer import Analyzer
 from spl.optimizer import Optimizer
 from spl.executor import Executor, SPLResult, WorkflowResult
+from spl import tools as _spl_tools
 from spl.explain import explain_plans
 from spl.ir import ast_to_json, plans_to_json
 import json
@@ -18,13 +19,15 @@ import json
 EXAMPLES_DIR = os.path.join(os.path.dirname(__file__), "examples")
 
 
-def _full_pipeline(source, params=None, cache_enabled=False):
-    """Parse → Analyze → Optimize → Execute."""
+def _full_pipeline(source, params=None, cache_enabled=False, tools=None):
+    """Parse → Analyze → Optimize → Execute. *tools*: name -> callable to register."""
     tokens = Lexer(source).tokenize()
     ast = Parser(tokens).parse()
     analysis = Analyzer().analyze(ast)
     executor = Executor(adapter_name="echo", storage_dir=tempfile.mkdtemp(),
                         cache_enabled=cache_enabled)
+    for name, fn in (tools or {}).items():
+        executor.register_tool(name, fn)
     try:
         return asyncio.run(executor.execute_program(analysis, params=params)), executor
     except Exception:
@@ -69,7 +72,18 @@ class TestExampleFiles:
 
     def test_react_agent_full_pipeline(self):
         source = self._read_example("react_agent.spl")
-        results, executor = _full_pipeline(source, params={"task": "What is 2+2?"})
+        # calc_growth_rate is a Python tool the recipe loads via `--tools`;
+        # load it the same way instead of relying on a promoted TOOL_API library.
+        tools_py = os.path.join(os.path.dirname(__file__), "..", "cookbook",
+                                "006_react_agent", "tools.py")
+        snapshot = dict(_spl_tools._GLOBAL_TOOLS)
+        try:
+            tools = _spl_tools.load_tools_module(tools_py)
+        finally:
+            _spl_tools._GLOBAL_TOOLS.clear()
+            _spl_tools._GLOBAL_TOOLS.update(snapshot)
+        results, executor = _full_pipeline(source, params={"task": "What is 2+2?"},
+                                           tools={"calc_growth_rate": tools["calc_growth_rate"]})
         executor.close()
         assert len(results) == 1
         assert isinstance(results[0], WorkflowResult)

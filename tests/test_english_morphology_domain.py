@@ -35,22 +35,24 @@ class TestDomainShape:
     def test_domain_name(self, domain):
         assert domain["domain"] == "english_morphology"
 
-    def test_two_radicals(self, domain):
-        # First radical: FORM (roots). Second: OPERATOR (prefixes + suffixes).
-        assert domain["first_radical_primitives"] == [
-            "spect", "port", "dict", "struct", "ject",
-        ]
-        both = graph_lib.both_radical_primitives(domain)
-        assert len(both) == 13
+    def test_three_primitives_and_instance_bricks(self, domain):
+        # Three abstract primitives; the 13 actual bricks are tier-1 concepts,
+        # each an instance of exactly one primitive.
+        assert domain["first_radical_primitives"] == ["stem", "prefix", "suffix"]
+        assert graph_lib.both_radical_primitives(domain) == ["stem", "prefix", "suffix"]
+        inst = graph_lib.instance_bricks(domain)
+        assert len(inst) == 13
+        assert {b for b, p in inst.items() if p == "stem"} == {
+            "spect", "port", "dict", "struct", "ject"}
         for affix in ("re-", "in-", "con-", "trans-", "pre-", "-ion", "-or", "-able"):
-            assert affix in both, affix
+            assert affix in inst, affix
 
     def test_counts(self, domain, graph):
-        assert len(domain["primitives"]) == 13  # 5 roots + 5 prefixes + 3 suffixes
-        assert len(domain["concepts"]) == 18  # 14 words + 3 principles + capstone
+        assert len(domain["primitives"]) == 3
+        assert len(domain["concepts"]) == 31  # 13 bricks + 18 words and principles
         assert len(domain["applications"]) == 5
-        assert graph.number_of_nodes() == 36
-        assert graph.number_of_edges() == 51
+        assert graph.number_of_nodes() == 39
+        assert graph.number_of_edges() == 64
 
     def test_target_concept_present(self, domain):
         assert "morphological_decoding_principle" in domain["concepts"]
@@ -64,10 +66,10 @@ class TestGraphInvariants:
         assert graph_lib.reducible(graph, graph_lib.both_radical_primitives(domain))
 
     def test_not_reducible_from_roots_alone(self, domain, graph):
-        # Writing-system fact encoded in the graph: no pile of roots ever
-        # yields "inspection" — the affix system is genuinely new content,
-        # the way 马 is for Chinese and dynamics is for mechanics.
-        assert not graph_lib.reducible(graph, graph_lib.first_radical_primitives(domain))
+        # Writing-system fact encoded in the graph: stems alone never yield
+        # "inspection" — the affix system (prefix/suffix) is genuinely new
+        # content, the way 马 is for Chinese and dynamics is for mechanics.
+        assert not graph_lib.reducible(graph, ["stem"])
 
     def test_productivity_order_respects_dependencies(self, graph):
         order = graph_lib.productivity_order(graph, weight=1.5)

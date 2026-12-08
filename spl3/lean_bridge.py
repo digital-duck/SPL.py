@@ -146,11 +146,23 @@ def default_project_dir() -> Path:
 
 
 def mathlib_available(project_dir: Optional[Path] = None) -> bool:
-    """True if the project has mathlib pulled and built (tests use this
-    to skip the mathlib tier; `setup_lean.sh --with-mathlib` provisions it)."""
+    """True if the project has mathlib pulled, built AND enabled (tests use
+    this to skip the mathlib tier; `setup_lean.sh --with-mathlib` provisions it).
+
+    The pulled package alone is not enough: if the lakefile's mathlib
+    ``[[require]]`` block is still commented out, ``import Mathlib`` fails
+    inside the repl and every elaboration check silently returns False.
+    """
     d = Path(project_dir) if project_dir else default_project_dir()
     try:
-        return (d / ".lake" / "packages" / "mathlib").is_dir()
+        if not (d / ".lake" / "packages" / "mathlib").is_dir():
+            return False
+        lakefile = d / "lakefile.toml"
+        if not lakefile.is_file():
+            return False
+        text = lakefile.read_text()
+        return (re.search(r'^\[\[require\]\]', text, re.M) is not None
+                and re.search(r'^name\s*=\s*"mathlib"', text, re.M) is not None)
     except Exception:
         return False
 

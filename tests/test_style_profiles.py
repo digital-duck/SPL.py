@@ -240,12 +240,13 @@ class TestAnswerOnDemandStyle:
 
     def test_style_input_declared(self):
         src = (_COOKBOOK / "answer_on_demand.spl").read_text()
-        assert "@style TEXT" in src
+        # answer_on_demand takes a learner level (@lvl), not a @style
+        assert "@lvl" in src and "@style TEXT" not in src
 
-    def test_style_guide_solve_cell_present(self):
-        solve_cells = _find_cells(self.nb, "solve")
-        srcs = [_cell_src(c) for c in solve_cells]
-        assert any("style_guide = style_instruction(style)" in s for s in srcs)
+    def test_style_guide_call_cell_present(self):
+        call_cells = _find_cells(self.nb, "call")
+        srcs = [_cell_src(c) for c in call_cells]
+        assert any("style_guide = get_level_guide(lvl)" in s for s in srcs)
 
     def test_resolve_target_is_style_agnostic(self):
         """resolve_target should NOT receive style_guide — it finds a concept name."""
@@ -269,9 +270,9 @@ class TestAnswerOnDemandStyle:
         for call in ref_calls:
             assert "style_guide" in call
 
-    def test_default_style_is_textbook(self):
+    def test_default_level_is_college(self):
         src = (_COOKBOOK / "answer_on_demand.spl").read_text()
-        assert "'textbook'" in src or '"textbook"' in src
+        assert "@lvl              TEXT  DEFAULT 'college'" in src
 
     def test_setup_cell_imports_style_profiles(self):
         setup_src = _cell_src(self.nb["cells"][1])
