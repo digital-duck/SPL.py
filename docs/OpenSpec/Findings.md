@@ -12,9 +12,9 @@ Method: read-only survey of layout, size, config, tests, docs; one full `pytest`
 | `spl3/` (3.0 layer) | 84 py files, ~26.5k lines |
 | `tests/` | 43 py files, ~10.6k lines |
 | `cookbook/` | 139 entries, ~44.5k lines of py |
-| Test run (at review) | **981 passed, 17 failed, 8 skipped** (70 s) **[verified]**. After `fix-failing-tests`: 996 passed, 0 failed, 11 skipped |
+| Test run (at review) | **981 passed, 17 failed, 8 skipped** (70 s) **[verified]**. After `spl-py__fix-failing-tests`: 996 passed, 0 failed, 11 skipped |
 | CI / lint / type config | none (no `.github/`, no ruff/mypy/black/pre-commit) **[verified]** |
-| OpenSpec | initialized (v2.3.0); 1 spec (`test-suite`), 1 archived change (`fix-failing-tests`) |
+| OpenSpec | initialized (v2.3.0); 1 spec (`test-suite`), 1 archived change (`spl-py__fix-failing-tests`) |
 
 ```
  .spl file
@@ -43,7 +43,7 @@ Method: read-only survey of layout, size, config, tests, docs; one full `pytest`
 ## 3. Weaknesses
 
 ### 3.1 Correctness / test health
-- **17 failing tests on `main`** **[verified]**. **RESOLVED 2026-12-07** by the archived change `fix-failing-tests` (see `openspec/changes/archive/2026-12-07-fix-failing-tests/`). The "Likely cause" column below is the original hypothesis; the confirmed root causes follow it. Grouped:
+- **17 failing tests on `main`** **[verified]**. **RESOLVED 2026-12-07** by the archived change `spl-py__fix-failing-tests` (see `~/openspec/graph-store/~/openspec/graph-store/openspec/changes/archive/2026-12-07-spl-py__fix-failing-tests/`). The "Likely cause" column below is the original hypothesis; the confirmed root causes follow it. Grouped:
   | Group | Count | Likely cause |
   |---|---|---|
   | `test_english_morphology_domain.py` | 9 | domain graph data and verifier disagree (e.g. `fail: pieces of inspection include undeclared brick(s) ['in-','spect']`; `reducible(...)` returns True where test expects False). Data drift in the domain YAML vs. tests. |
@@ -86,11 +86,11 @@ Method: read-only survey of layout, size, config, tests, docs; one full `pytest`
 
 | # | Action | Effort | OpenSpec fit |
 |---|---|---|---|
-| 1 | ~~Get `main` green (17 failures).~~ **Done:** change `fix-failing-tests`, archived 2026-12-07. | S | Regular change |
+| 1 | ~~Get `main` green (17 failures).~~ **Done:** change `spl-py__fix-failing-tests`, archived 2026-12-07. | S | Regular change |
 | 2 | Add minimal CI (pytest on py3.11/3.12) and `ruff`. | S | Change: `add-ci` |
 | 3 | Backfill specs for the core language contracts (see Get-Started.md, "Seeding specs"). | M | Specs, no code |
-| 4 | Fix RAG store locations (both stores under `~/.spl`), repair `splc --rag`, remove the dead `SPL20` fall-through, fix `spl3.__version__`, add tests. | M | Change: `fix-rag-store-locations` (supersedes `remove-sibling-path-coupling`) |
-| 5 | Split `spl3/cli.py` into a `cli/` package by command group, behavior-preserving. | L | Change `split-spl3-cli` (captured). Note: `tests/test_cli.py` covers the old `spl.cli`, not `spl3.cli`; the change adds its own surface-snapshot guard first |
+| 4 | Fix RAG store locations (both stores under `~/.spl`), repair `splc --rag`, remove the dead `SPL20` fall-through, fix `spl3.__version__`, add tests. | M | Change: `spl-py__fix-rag-store-locations` (supersedes `remove-sibling-path-coupling`) |
+| 5 | Split `spl3/cli.py` into a `cli/` package by command group, behavior-preserving. | L | Change `spl-py__split-spl3-cli` (captured). Note: `tests/test_cli.py` covers the old `spl.cli`, not `spl3.cli`; the change adds its own surface-snapshot guard first |
 | 6 | Audit `except Exception` in executor paths against the exception-channel spec. | M | Change after step 3 |
 | 7 | Add a CHANGELOG and require meaningful commit messages (OpenSpec archive gives you this for free). | S | Process |
 | 8 | Document trust model for tools, kernels, and transpiled code. | M | Spec: `execution-trust` |

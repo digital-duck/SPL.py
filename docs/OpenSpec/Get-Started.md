@@ -24,7 +24,13 @@ Two ideas matter most:
 - **Specs describe current behavior**, written as requirements with scenarios (`WHEN ... THEN ...`).
 - **Changes describe differences.** On archive, their deltas are folded into the specs, so specs stay current.
 
-Status: one change is done and archived (`fix-failing-tests`, 2026-12-07), which created the first spec, `test-suite`. Everything else is still unspecified, so most of `openspec/specs/` is still to be backfilled.
+Status: one change is done and archived (`spl-py__fix-failing-tests`, 2026-12-07), which created the first spec, `test-suite`. Everything else is still unspecified, so most of the `spl-py/` specs in the store are still to be backfilled.
+
+> **Where it lives (since 2026-12-12):** this repo no longer holds specs or changes. They live in the shared store
+> `~/openspec/graph-store` (git repo `digital-duck/graph-store`), and `openspec/config.yaml` here is just the pointer
+> (`store: graph-store`). Names carry a repo token, `spl-py`: changes are `spl-py__<kebab-change>` (archived:
+> `<date>-spl-py__<change>`) and capabilities are `spl-py/<capability>`, for example `spl-py/rag-stores`. Commit the store and
+> this repo separately: store first, then the code. The `graph-store` skill has the full rules.
 
 ## 2. Day-to-day commands
 
@@ -51,27 +57,16 @@ openspec validate <name>         # check format before archiving
 
 SPL.py note: activate the environment first (`conda activate spl123`) before running `pytest` or `spl3`, as in CLAUDE.md.
 
-## 3. Configure once: `openspec/config.yaml`
+## 3. Configuration
 
-The file is currently all comments. Put in only what an agent cannot infer from code. Suggested starting point (edit before using):
+`openspec/config.yaml` here only points at the store (`store: graph-store`, `schema: spec-driven`). The store's own
+`config.yaml` applies to **every** repo in it, so do not put SPL-specific rules there. SPL-specific constraints belong in
+this repo's `CLAUDE.md`, which already covers the layering (`spl/` vs `spl3/`), `dd-llm` for providers, the `echo` adapter in
+tests, and `conda activate spl123`. Add to it when a change needs a standing rule, for example:
 
-```yaml
-schema: spec-driven
-context: |
-  SPL is a declarative DSL for LLM workflows. Layering: spl/ (2.0 core) is subclassed by spl3/ (3.0).
-  Decide whether a change belongs in the base or the override.
-  Real LLM providers live in the external dd-llm package; never add provider SDK code here.
-  Tests default to the `echo` adapter; anything needing Sage/Lean/Ollama must skip when absent.
-  Run `conda activate spl123` before pytest or spl3.
-rules:
-  proposal:
-    - State what is out of scope.
-    - Say whether it affects the language (spl/ or spl3/ parser/executor) or only tooling/docs.
-  tasks:
-    - Every task that changes behavior names the test file that covers it.
-    - If a CLI command changes, include a task to update spl3/_skill/SKILL.md and docs/GUIDE/USER-GUIDE.md.
-    - New language features graduate with a test and a cookbook recipe.
-```
+- If a CLI command changes, update `spl3/_skill/SKILL.md` and `docs/GUIDE/USER-GUIDE.md`.
+- Tasks that change behavior name the test file that covers them.
+- New language features graduate with a test and a cookbook recipe.
 
 ## 4. Seeding specs for an existing codebase
 
@@ -93,25 +88,25 @@ Efficient way to do it: run `/openspec-explore` on one capability, have Claude r
 
 These come straight from `Findings.md` and are small enough to learn the loop on.
 
-1. ~~**`fix-failing-tests`**~~ — **DONE (archived 2026-12-07).** `main` is green (996 passed, 0 failed, 11 skipped) and the `test-suite` spec exists. Triage overturned two of the original hypotheses, so expect the plan to change once you read the code. See `openspec/changes/archive/2026-12-07-fix-failing-tests/`.
+1. ~~**`spl-py__fix-failing-tests`**~~ — **DONE (archived 2026-12-07).** `main` is green (996 passed, 0 failed, 11 skipped) and the `test-suite` spec exists. Triage overturned two of the original hypotheses, so expect the plan to change once you read the code. See `~/openspec/graph-store/~/openspec/graph-store/openspec/changes/archive/2026-12-07-spl-py__fix-failing-tests/`.
 2. **`add-ci`** — pytest on push/PR, plus `ruff`. Tiny spec (`development-workflow`), mostly tasks.
-3. **`fix-rag-store-locations`** — put both RAG stores under `~/.spl`, repair `splc --rag` (silently broken today), remove the dead `SPL20` fall-through, fix `spl3.__version__`, and add the first tests for the RAG / text-to-recipe path. Real design decisions, so `design.md` earns its keep. (Originally planned as `remove-sibling-path-coupling`; exploring it showed the real problem is the RAG stores.)
+3. **`spl-py__fix-rag-store-locations`** — put both RAG stores under `~/.spl`, repair `splc --rag` (silently broken today), remove the dead `SPL20` fall-through, fix `spl3.__version__`, and add the first tests for the RAG / text-to-recipe path. Real design decisions, so `design.md` earns its keep. (Originally planned as `remove-sibling-path-coupling`; exploring it showed the real problem is the RAG stores.)
 
-Then the big one, `split-spl3-cli`, once `language-core` and `cli` specs exist to guard behavior.
+Then the big one, `spl-py__split-spl3-cli`, once `language-core` and `cli` specs exist to guard behavior.
 
 ## 6. Worked example (what to type)
 
-This is the loop that was used for `fix-failing-tests` (now archived):
+This is the loop that was used for `spl-py__fix-failing-tests` (now archived):
 
 ```
 /openspec-propose fix the 17 failing tests on main: skip env-dependent Lean/Mathlib tests when unavailable, and update tests pinned to old answer_on_demand.spl text
 ```
-Review the generated `proposal.md`, `design.md`, `specs/`, and `tasks.md` under `openspec/changes/fix-failing-tests/`. Edit freely. Then:
+Review the generated `proposal.md`, `design.md`, `specs/`, and `tasks.md` under `~/openspec/graph-store/openspec/changes/spl-py__fix-failing-tests/` (now archived). Edit freely. Then:
 
 ```
-/openspec-apply-change fix-failing-tests
+/openspec-apply-change spl-py__fix-failing-tests
 pytest                                   # confirm green
-/openspec-archive-change fix-failing-tests
+/openspec-archive-change spl-py__fix-failing-tests
 ```
 Commit the code *and* the `openspec/` changes together, with a message that says what changed (not `refine`).
 
@@ -130,7 +125,7 @@ Typos, comment fixes, doc wording, dependency pin bumps: just do them. Use OpenS
 
 ## 9. Gotchas
 
-- `openspec list` shows only *active* changes, so it is empty once everything is archived; use `openspec list --specs` for capabilities and look in `openspec/changes/archive/` for history.
+- `openspec list` shows only *active* changes, so it is empty once everything is archived; use `openspec list --specs` for capabilities and look in `~/openspec/graph-store/openspec/changes/archive/` for history.
 - Do not hand-create change folders; use `openspec new change` (the propose workflow does this) so metadata is created.
 - Specs must use the required format (`### Requirement:` with `#### Scenario:` blocks); run `openspec validate` if archive complains.
 - See `Findings.md` for the rationale behind the suggested first changes.
