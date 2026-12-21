@@ -297,7 +297,7 @@ def cmd_compile(
     """splc — SPL Compiler: translate a .spl logical view into a physical implementation."""
 
     if llm_spec:
-        from spl3.cli import _parse_llm_spec
+        from spl3.cli._common import _parse_llm_spec
         adapter, spec_model = _parse_llm_spec(llm_spec)
         if spec_model is not None:
             model = spec_model
@@ -1184,7 +1184,7 @@ def cmd_describe(impl_path: Path, lang_label: str | None, llm_spec: str | None, 
     import asyncio
 
     if llm_spec:
-        from spl3.cli import _parse_llm_spec
+        from spl3.cli._common import _parse_llm_spec
         adapter, spec_model = _parse_llm_spec(llm_spec)
         if spec_model is not None:
             model = spec_model

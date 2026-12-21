@@ -124,7 +124,7 @@ Each layer follows the same rules:
 - New package `spl<n>/` created in SPL30
 - `from spl<n-1>.xxx import BaseClass`, then subclass it — **never import sideways within the same layer**
 - **CLI entry point stays `spl3` permanently** — no `spl4`, `spl5` commands. The binary name is a stable user-facing contract; internal versioning is expressed through the package layer, not the command name.
-- When stable and gate-checked, copy `spl<n>/` into SPL.py alongside the existing layers; update `spl3/cli.py` to import from the new layer's executor/parser (see CLI architecture below).
+- When stable and gate-checked, copy `spl<n>/` into SPL.py alongside the existing layers; update `spl3/cli/` to import from the new layer's executor/parser (see CLI architecture below).
 
 The `[tool.setuptools.packages.find]` glob `include = ["spl*"]` in `pyproject.toml` already covers any future `spl4`, `spl5`, etc. — no build config change needed when graduating.
 
@@ -135,19 +135,19 @@ Two CLI files exist in the repo — they serve different purposes:
 | File | Role |
 |---|---|
 | `spl/cli.py` | SPL 2.0's own CLI — **internal, not exposed as a command**. The `spl` binary was dropped. |
-| `spl3/cli.py` | **The one permanent user-facing entry point.** Wired as `spl3 = "spl3.cli:main"` in `pyproject.toml`. Never changes its address. |
+| `spl3/cli/` (`spl3/cli/__init__.py:main`) | **The one permanent user-facing entry point.** Wired as `spl3 = "spl3.cli:main"` in `pyproject.toml`. Never changes its address. |
 
-When a new layer `spl<n>/` graduates to SPL.py, `pyproject.toml` is **not touched**. Instead, `spl3/cli.py` is updated to import from `spl<n>/` — it acts as a thin stable dispatcher that always delegates to the highest available layer:
+When a new layer `spl<n>/` graduates to SPL.py, `pyproject.toml` is **not touched**. Instead, `spl3/cli/` is updated to import from `spl<n>/` — it acts as a thin stable dispatcher that always delegates to the highest available layer:
 
 ```
 # today (spl3 is the top layer)
-spl3/cli.py  →  SPL3Executor, SPL3Parser  (from spl3/)
+spl3/cli/     →  SPL3Executor, SPL3Parser  (from spl3/)
 
 # after spl4 graduates
-spl3/cli.py  →  SPL4Executor, SPL4Parser  (from spl4/, which extends spl3/)
+spl3/cli/     →  SPL4Executor, SPL4Parser  (from spl4/, which extends spl3/)
 
 # after spl5 graduates
-spl3/cli.py  →  SPL5Executor, SPL5Parser  (from spl5/, which extends spl4/)
+spl3/cli/     →  SPL5Executor, SPL5Parser  (from spl5/, which extends spl4/)
 ```
 
 The user always runs `spl3 run ...` and gets the latest runtime transparently. The entry point address in `pyproject.toml` (`spl3.cli:main`) never changes.

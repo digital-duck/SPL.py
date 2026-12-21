@@ -707,7 +707,7 @@ def _build_system_prompt(self, description: str) -> str:
     # Code-RAG example replacement (as before) …
 ```
 
-#### `mmd2spl` — `spl3/cli.py` → `cmd_mmd2spl`
+#### `mmd2spl` — `spl3/cli/util_mermaid.py` → `cmd_mmd2spl`
 
 ```python
 # Call .format() FIRST (fills {mermaid}), THEN inject tools block via .replace()
@@ -779,7 +779,7 @@ runtime process.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  spl3 CLI  (Click app — spl3/cli.py)                         │
+│  spl3 CLI  (Click app — spl3/cli/)                           │
 │  entry point: pyproject.toml  spl3 = "spl3.cli:main"         │
 └──────────────────────┬───────────────────────────────────────┘
                        │ reads .spl source text

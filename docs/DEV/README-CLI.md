@@ -4,8 +4,9 @@
 
 `spl3` is the main entry point for the SPL 3.0 runtime. It is built with
 [Click](https://click.palletsprojects.com/) and registered via the `spl3`
-console script in `pyproject.toml`. The implementation lives in
-`spl3/cli.py`.
+console script in `pyproject.toml`. The implementation lives in the
+`spl3/cli/` package: `__init__.py` defines `main` and registers every command
+group; each group has its own module (`run_cmd.py`, `hub.py`, `util_*.py`, ...).
 
 The CLI exposes roughly 30 commands. To keep `spl3 --help` scannable, helper
 and conversion tools are grouped under `spl3 util`, and Hub management items
@@ -84,8 +85,9 @@ two principles:
 
 ## Implementation pattern
 
-The `cmd_util` and `cmd_hub` groups are defined in `spl3/cli.py` and
-registered on `main` with `@main.group(...)`.
+The `cmd_util` group is defined in `spl3/cli/_groups.py` and `cmd_hub` in
+`spl3/cli/hub.py`, each as a standalone `@click.group(...)`; `spl3/cli/__init__.py`
+registers them on `main` with `main.add_command(...)`.
 
 ```python
 @main.group("util", short_help="...")
