@@ -93,8 +93,17 @@ class RefusalToAnswer(SPLWorkflowError):
 class ContextLengthExceeded(SPLWorkflowError):
     pass
 
-class ModelOverloaded(SPLWorkflowError):
-    pass
+class _ProviderLimitError(SPLWorkflowError):
+    """Base for provider-side failures carrying classifier details."""
+    def __init__(self, message: str = "", *, score: float | None = None,
+                 retry_after: float | None = None, reset_at: str = ""):
+        super().__init__(message)
+        self.score = score
+        self.retry_after = retry_after    # seconds until the limit resets, if known
+        self.reset_at = reset_at          # raw reset text, e.g. "8:50am (America/New_York)"
+
+class ModelOverloaded(_ProviderLimitError):
+    """Usage/rate/session limit hit (classified by dd-llm's limit classifier)."""
 
 class QualityBelowThreshold(SPLWorkflowError):
     pass
@@ -123,11 +132,10 @@ class ToolFailed(SPLWorkflowError):
 
 # ── SPL 3.0 exceptions — model availability and media codec errors ──────────
 
-class ModelUnavailable(SPLWorkflowError):
+class ModelUnavailable(_ProviderLimitError):
     """Raised when the requested LLM or multimodal model cannot be reached.
     Covers: Ollama not running, model not pulled, API key missing or quota exceeded.
     """
-    pass
 
 class FileNotFound(SPLWorkflowError):
     """Raised when a required input file (image, audio, video) does not exist."""

@@ -71,14 +71,19 @@ class DDLLMBridge(LLMAdapter):
             system=system,
         )
         if not result.success:
-            last_err = (
-                result.error_history[-1].get("error", "unknown")
-                if result.error_history
-                else "unknown"
-            )
-            raise RuntimeError(
-                f"dd-llm [{self._provider_name}] failed: {last_err}"
-            )
+            entry = result.error_history[-1] if result.error_history else {}
+            last_err = entry.get("error", "unknown")
+            msg = f"dd-llm [{self._provider_name}] failed: {last_err}"
+            etype = entry.get("error_type", "")
+            # Typed errors let workflows use EXCEPTION WHEN ... and the CLI fail quietly.
+            from spl.executor import ModelOverloaded, ModelUnavailable
+            if etype == "ModelOverloaded":
+                raise ModelOverloaded(msg, score=entry.get("limit_score"),
+                                      retry_after=entry.get("retry_after"),
+                                      reset_at=entry.get("reset_at", ""))
+            if etype in ("ModelUnavailable", "FileNotFoundError"):
+                raise ModelUnavailable(msg)
+            raise RuntimeError(msg)
         return GenerationResult(
             content=result.content,
             model=result.model,

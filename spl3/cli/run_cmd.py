@@ -124,16 +124,36 @@ def run(ctx, spl_file, adapter, model, param, log_prompts, tools_module, allowed
         kernel_store = KernelStore(db_path=kernel_store_path)
         click.echo(f"[kernel-store] db={kernel_store_path}")
 
-    asyncio.run(_run_workflow(path, adapter, model, params, hub_url, log_prompts,
-                              tools_module, allowed_tools,
-                              llm_timeout=llm_timeout,
-                              kernel=kernel, kernel_scope=kernel_scope,
-                              kernel_timeout=kernel_timeout, kernel_name=kernel_name,
-                              persistence=persistence_backend, workflow_id=workflow_id,
-                              kernel_store=kernel_store,
-                              llm_max_output_tokens=llm_max_output_tokens,
-                              main_workflow=main_workflow,
-                              log_format=log_format, no_log=no_log))
+    from spl.executor import ModelOverloaded, ModelUnavailable
+    try:
+        asyncio.run(_run_workflow(path, adapter, model, params, hub_url, log_prompts,
+                                  tools_module, allowed_tools,
+                                  llm_timeout=llm_timeout,
+                                  kernel=kernel, kernel_scope=kernel_scope,
+                                  kernel_timeout=kernel_timeout, kernel_name=kernel_name,
+                                  persistence=persistence_backend, workflow_id=workflow_id,
+                                  kernel_store=kernel_store,
+                                  llm_max_output_tokens=llm_max_output_tokens,
+                                  main_workflow=main_workflow,
+                                  log_format=log_format, no_log=no_log))
+    except (ModelOverloaded, ModelUnavailable) as exc:
+        if (ctx.obj or {}).get("verbose"):
+            raise
+        click.echo(_limit_message(exc), err=True)
+        ctx.exit(EXIT_TEMPFAIL)
+
+
+EXIT_TEMPFAIL = 75   # sysexits EX_TEMPFAIL: provider limit/unavailable, retry later
+
+
+def _limit_message(exc) -> str:
+    """One human line for a provider limit / unavailability failure."""
+    kind = "usage limit reached" if type(exc).__name__ == "ModelOverloaded" else "model unavailable"
+    detail = str(exc).split(": ", 1)[-1].strip()
+    line = f"[spl3] LLM {kind}: {detail}"
+    if getattr(exc, "reset_at", ""):
+        line += f"\n[spl3] Resets: {exc.reset_at}. Re-run with the same --workflow-id to resume."
+    return line + "\n[spl3] (use `spl3 -v run ...` for the full traceback)"
 
 
 async def _run_workflow(path, adapter_name, model, params, hub_url, log_prompts=None,

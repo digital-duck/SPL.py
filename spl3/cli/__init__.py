@@ -71,6 +71,7 @@ def main(ctx, hub, verbose):
     setup_console_logging("debug" if verbose else None)    # warnings/info on stderr; `run` adds a log file
     ctx.ensure_object(dict)
     ctx.obj["hub"] = hub
+    ctx.obj["verbose"] = verbose
 
 
 @main.command("help")
